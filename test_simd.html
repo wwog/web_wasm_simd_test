@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SIMD 专项基准测试 - BGRA→RGBA</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <!-- Chart.js 已移除：不再展示图表，仅保留迭代数据与最终平均 -->
+    <style>
+      body {
+        font-family: system-ui, -apple-system, Segoe UI, Roboto;
+        margin: 0;
+        background: #f5f7fa;
+        color: #2c3e50;
+      }
+      header {
+        padding: 18px 24px;
+        background: #fff;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 20px;
+      }
+      main {
+        padding: 20px;
+        max-width: 1280px;
+        margin: 0 auto;
+      }
+      section {
+        background: #fff;
+        padding: 16px 20px;
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        margin-bottom: 18px;
+      }
+      .flex {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .controls button,
+      .controls select {
+        padding: 8px 14px;
+        border: 1px solid #3498db;
+        background: #3498db;
+        color: #fff;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .controls button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .grid {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      }
+      .result-item {
+        border-left: 4px solid #3498db;
+        padding: 8px 10px;
+        background: #fafbfc;
+        border-radius: 6px;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+      .result-item.fastest {
+        border-left-color: #27ae60;
+        background: #eefaf3;
+      }
+      code {
+        background: #eef1f5;
+        padding: 2px 5px;
+        border-radius: 4px;
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+      }
+      .chart-box {
+        background: #fff;
+        padding: 16px;
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      }
+      footer {
+        text-align: center;
+        padding: 30px 0;
+        font-size: 12px;
+        color: #7f8c8d;
+      }
+      .tag {
+        display: inline-block;
+        padding: 2px 6px;
+        font-size: 11px;
+        border-radius: 4px;
+        background: #e0ecf8;
+        color: #1f6fb2;
+        margin-left: 6px;
+      }
+      .warn {
+        color: #c0392b;
+        font-weight: 600;
+      }
+      .small {
+        font-size: 12px;
+        color: #7f8c8d;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      th,
+      td {
+        padding: 4px 6px;
+        text-align: right;
+        border-bottom: 1px solid #eee;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>SIMD 专项基准测试</h1>
+      <div class="small">
+        聚焦不同 WebAssembly SIMD 传输 / 内存策略对性能的影响，剥离 JS 侧开销。
+      </div>
+    </header>
+    <main>
+      <section class="controls">
+        <div class="flex">
+          <button id="btnRun" disabled>运行当前配置</button>
+          <select
+            id="selResolutions"
+            multiple
+            size="6"
+            title="选择要测试的分辨率 (可多选)"
+          >
+            <option value="1920x1080">1920x1080 (FHD)</option>
+            <option value="2560x1440">2560x1440 (QHD)</option>
+            <option value="3840x2160" selected>3840x2160 (4K)</option>
+            <option value="4096x2160">4096x2160 (DCI 4K)</option>
+            <option value="7680x4320">7680x4320 (8K)</option>
+            <option value="1280x720">1280x720 (HD)</option>
+          </select>
+          <label class="small"
+            >迭代次数
+            <input
+              id="iterations"
+              type="number"
+              min="1"
+              value="1"
+              style="width: 70px; padding: 4px; margin-left: 4px"
+          /></label>
+          <label class="small"
+            >随机数据种子
+            <input
+              id="seed"
+              type="number"
+              value="1"
+              style="width: 60px; padding: 4px; margin-left: 4px"
+          /></label>
+        </div>
+        <div class="small" style="margin-top: 6px">
+          说明：所有 WASM 测试均尝试最小化 JS<->WASM 往返。纯 SIMD
+          版本表示仅核心 shuffle / store 时间。
+        </div>
+      </section>
+
+      <section>
+        <h2>单次测试结果</h2>
+        <div id="singleSummary" class="small">待运行...</div>
+        <div id="singleResults" class="grid"></div>
+      </section>
+
+      <section>
+        <h2>迭代过程记录</h2>
+        <div id="iterationLog" class="grid"></div>
+        <div class="small" id="iterationHint">
+          当迭代次数 > 1 时，此处展示每一次迭代各策略耗时与速度。
+        </div>
+      </section>
+      <section>
+        <h2>策略说明</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>策略</th>
+              <th>描述</th>
+              <th>预期瓶颈</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>JS Uint8Array baseline</td>
+              <td>纯 JS Uint8Array 循环交换 B/R</td>
+              <td>解释器 / JIT 边界</td>
+            </tr>
+            <tr>
+              <td>WASM In-Place</td>
+              <td>传入同一缓冲区，内部原地交换</td>
+              <td>WASM 调用 + 边界</td>
+            </tr>
+            <tr>
+              <td>WASM DualPtr In-Place</td>
+              <td>Rust 标量双指针原地交换（无 SIMD）</td>
+              <td>标量循环 + 写带宽</td>
+            </tr>
+            <tr>
+              <td>WASM Pure SIMD</td>
+              <td>裸循环：v128_load + shuffle + store</td>
+              <td>访存 / 吞吐极限</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <footer>
+        SIMD 基准测试页面 | 建议使用 Chromium 92+ / Firefox 89+ / Safari 16.4+
+      </footer>
+    </main>
+
+    <script type="module">
+      let wasm = null;
+      let ready = false;
+
+      async function initWasm() {
+        try {
+          const mod = await import("./pkg/bgra_rgba_wasm.js");
+          await mod.default();
+          wasm = mod;
+          ready = true;
+          document.getElementById("btnRun").disabled = false;
+          console.log(
+            "[SIMD] WASM loaded, SIMD supported:",
+            wasm.is_simd_supported()
+          );
+        } catch (e) {
+          console.error("WASM 加载失败", e);
+        }
+      }
+      initWasm();
+
+      function genData(pixels, seed = 1) {
+        const arr = new Uint8Array(pixels * 4);
+        for (let i = 0; i < arr.length; i++) arr[i] = i % 255;
+        return arr;
+      }
+
+      // Dump first N elements of a Uint8Array (hex) for inspection
+      function dumpHead(label, arr, count = 64) {
+        const head = Array.from(arr.slice(0, count))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join(" ");
+        console.log(`[DATA] ${label} first ${count}:`, head);
+      }
+
+      // JS baseline (双指针：前后同时处理 2 像素块)
+      function jsUint8Baseline(src) {
+        // 原地 in-place：交换每个像素的 B(0)/R(2)
+        // 采用双指针首尾同时处理以减少循环迭代次数
+        const len = src.length;
+        let p = 0;
+        let q = len - 4; // 指向末尾像素首字节
+        while (p < q) {
+          // 处理前端像素
+          const b0 = src[p];
+          const r0 = src[p + 2];
+          src[p] = r0;
+          src[p + 2] = b0;
+          // 处理后端像素
+          const b1 = src[q];
+          const r1 = src[q + 2];
+          src[q] = r1;
+          src[q + 2] = b1;
+          p += 4;
+          q -= 4;
+        }
+        if (p === q) {
+          // 奇数像素中央剩余一个
+          const b = src[p];
+          const r = src[p + 2];
+          src[p] = r;
+          src[p + 2] = b;
+        }
+        return src;
+      }
+
+      // WASM strategies wrappers
+      function wasmInPlace(buf) {
+        // 直接原地修改（不再复制）。注意：这会改变传入的 BGRA 缓冲区，
+        // 若随后还有其它策略运行，将处理已转换后的数据，比较结果会失真。
+        wasm.bgra_to_rgba_simd_inplace(buf);
+        return buf;
+      }
+
+      const STRATEGIES = [
+        {
+          key: "js-uint8",
+          name: "JS Uint8Array In-Place",
+          run: (src) => jsUint8Baseline(src),
+          pure: false,
+          mutates: true,
+        },
+        {
+          key: "wasm-inplace",
+          name: "WASM In-Place (mutates)",
+          run: (src) => wasmInPlace(src),
+          pure: false,
+          mutates: true,
+        },
+        {
+          key: "wasm-dualptr",
+          name: "WASM DualPtr In-Place",
+          run: (src) => {
+            wasm.bgra_to_rgba_dualptr_inplace(src);
+            return src;
+          },
+          pure: false,
+          mutates: true,
+        },
+      ];
+
+      function parseRes(str) {
+        const [w, h] = str.split("x").map(Number);
+        return { w, h };
+      }
+      function mpPerSec(pixels, ms) {
+        return pixels / (ms / 1000) / 1_000_000;
+      }
+
+      function fmt(n, d = 2) {
+        return Number.isFinite(n) ? n.toFixed(d) : "-";
+      }
+
+      function pickResolutions() {
+        const sel = document.getElementById("selResolutions");
+        return Array.from(sel.selectedOptions).map((o) => o.value);
+      }
+
+      function addResultCard(container, data) {
+        const div = document.createElement("div");
+        div.className = "result-item";
+        if (data.fastest) div.classList.add("fastest");
+        div.innerHTML = `
+    <strong>${data.name}</strong> ${
+          data.tag ? `<span class="tag">${data.tag}</span>` : ""
+        }<br>
+    耗时: <code>${fmt(data.time, 2)} ms</code> | 速度: <code>${fmt(
+          data.speed,
+          2
+        )} MP/s</code><br>
+    ${data.notes || ""}
+  `;
+        container.appendChild(div);
+      }
+
+      function addIterationCard(iter, results) {
+        const container = document.getElementById("iterationLog");
+        const wrap = document.createElement("div");
+        wrap.className = "result-item";
+        let fastest = results.reduce((a, b) => (b.speed > a.speed ? b : a));
+        const rows = results
+          .map(
+            (r) =>
+              `<tr ${
+                r.key === fastest.key
+                  ? 'style="color:#27ae60;font-weight:600"'
+                  : ""
+              }><td style="text-align:left">${r.name}</td><td>${fmt(
+                r.time,
+                2
+              )}</td><td>${fmt(r.speed, 2)}</td></tr>`
+          )
+          .join("");
+        wrap.innerHTML = `
+          <strong>迭代 #${iter + 1}</strong><br>
+          <table style="margin-top:6px">
+            <thead><tr><th style="text-align:left">策略</th><th>ms</th><th>MP/s</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+        container.appendChild(wrap);
+      }
+
+      async function runSingle() {
+        if (!ready) return;
+        const resolutions = pickResolutions();
+        if (resolutions.length === 0) return alert("请选择至少一个分辨率");
+        const { w, h } = parseRes(resolutions[0]);
+        const pixels = w * h;
+        const seed = Number(document.getElementById("seed").value) || 1;
+        const iterations =
+          Number(document.getElementById("iterations").value) || 1;
+
+        const src = genData(pixels, seed);
+        dumpHead("initial", src);
+        const container = document.getElementById("singleResults");
+        container.innerHTML = "";
+        document.getElementById("iterationLog").innerHTML = "";
+
+        const speedData = []; // 最终平均
+        let fastest = { speed: -1 };
+        // 逐次迭代运行，记录每次迭代数据
+        const perStratTotals = new Map();
+        for (const strat of STRATEGIES) perStratTotals.set(strat.key, 0);
+
+        for (let it = 0; it < iterations; it++) {
+          const iterationResults = [];
+          for (const strat of STRATEGIES) {
+            let ms;
+            let resultRef;
+            if (strat.pure) {
+              ms = strat.run(src);
+              resultRef = src; // pure 策略假设原地或统计返回时间
+            } else {
+              const t0 = performance.now();
+              resultRef = strat.run(src);
+              const t1 = performance.now();
+              ms = t1 - t0;
+            }
+            // 对于非原地策略（返回新数组），我们希望查看“当前（结果）数据”前 64 个字节
+            if (!strat.mutates && resultRef instanceof Uint8Array) {
+              dumpHead(strat.name, resultRef);
+            } else {
+              // 原地策略直接查看 src
+              dumpHead(strat.name, src);
+            }
+            perStratTotals.set(strat.key, perStratTotals.get(strat.key) + ms);
+            const speed = mpPerSec(pixels, ms);
+            iterationResults.push({
+              key: strat.key,
+              name: strat.name,
+              time: ms,
+              speed,
+            });
+          }
+          // 写入迭代卡片
+          if (iterations > 1) addIterationCard(it, iterationResults);
+          // 当前迭代完成，仅写入卡片；最快策略统计延后在最终平均时计算
+        }
+
+        // 汇总最终平均 speedData
+        for (const strat of STRATEGIES) {
+          const total = perStratTotals.get(strat.key);
+          const avgMs = total / iterations;
+          const speed = mpPerSec(pixels, avgMs);
+          speedData.push({ label: strat.name, speed });
+          if (speed > fastest.speed) fastest = { speed, key: strat.key };
+        }
+
+        // 第二遍真正渲染（包含最快标记 & 附加信息）
+        for (const s of speedData) {
+          const strat = STRATEGIES.find((x) => x.name === s.label);
+          addResultCard(container, {
+            name: strat.name,
+            time: strat.pure ? null : (pixels / (s.speed * 1_000_000)) * 1000,
+            speed: s.speed,
+            fastest: fastest.key === strat.key,
+            tag: strat.pure ? "core" : undefined,
+            notes: strat.pure ? "仅核心 SIMD shuffle + store 时间" : "",
+          });
+        }
+
+        document.getElementById("singleSummary").innerHTML = `
+    分辨率: <code>${w}x${h}</code>, 像素: <code>${pixels.toLocaleString()}</code>, 迭代: <code>${iterations}</code>, 最快策略: <strong>${
+          STRATEGIES.find((s) => s.key === fastest.key).name
+        }</strong>
+  `;
+      }
+
+      // 绑定事件
+      document.getElementById("btnRun").addEventListener("click", runSingle);
+    </script>
+  </body>
+</html>

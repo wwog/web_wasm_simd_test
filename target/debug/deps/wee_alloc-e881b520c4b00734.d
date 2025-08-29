@@ -1,0 +1,11 @@
+/Users/junhongguo/test/target/debug/deps/libwee_alloc-e881b520c4b00734.rmeta: /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/lib.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/extra_assert.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/const_init.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/neighbors.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/size_classes.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/imp_unix.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/size_classes_init.rs
+
+/Users/junhongguo/test/target/debug/deps/wee_alloc-e881b520c4b00734.d: /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/lib.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/extra_assert.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/const_init.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/neighbors.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/size_classes.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/imp_unix.rs /Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/size_classes_init.rs
+
+/Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/lib.rs:
+/Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/extra_assert.rs:
+/Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/const_init.rs:
+/Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/neighbors.rs:
+/Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/size_classes.rs:
+/Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/imp_unix.rs:
+/Users/junhongguo/.cargo/registry/src/rsproxy.cn-e3de039b2554c837/wee_alloc-0.4.5/src/size_classes_init.rs:
