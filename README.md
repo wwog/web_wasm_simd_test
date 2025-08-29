@@ -1,5 +1,7 @@
 # BGRA 到 RGBA 转换性能测试
 
+![testimg](./test.png)
+
 这个项目比较了不同算法在处理大型图像数据时的性能表现，特别是使用 Rust WebAssembly 和 SIMD 技术的实现。
 
 ## 项目结构
