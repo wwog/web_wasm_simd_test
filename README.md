@@ -17,13 +17,15 @@
 ## 功能特性
 
 ### JavaScript 实现
+
 1. **基础循环** - 简单的 for 循环实现
 2. **TypedArray 操作** - 使用 Uint8Array 提升性能
 3. **双指针算法** - 前后同时处理，减少缓存未命中
 4. **循环展开算法** - 一次处理多个像素，减少循环开销
 
 ### Rust WebAssembly 实现
-5. **WASM SIMD 算法** - 使用 WASM SIMD 指令，每次处理 16 字节（4个像素）
+
+5. **WASM SIMD 算法** - 使用 WASM SIMD 指令，每次处理 16 字节（4 个像素）
 6. **WASM 标准算法** - 不使用 SIMD 的 Rust 实现作为对比
 
 ## 安装和使用
@@ -31,6 +33,7 @@
 ### 前置要求
 
 1. 安装 Rust（推荐使用 rustup）：
+
    ```bash
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
    ```
@@ -45,11 +48,13 @@
 1. 克隆或下载项目到本地
 
 2. 在项目根目录运行构建脚本：
+
    ```bash
    ./build.sh
    ```
 
    这会：
+
    - 使用 wasm-pack 构建 Rust 代码
    - 启用 SIMD 优化
    - 生成 WASM 模块到 `pkg/` 目录
@@ -57,13 +62,14 @@
 ### 运行测试
 
 1. 使用本地 HTTP 服务器运行项目（由于 WASM 模块导入限制，不能直接打开 HTML 文件）：
+
    ```bash
    # 使用 Python
    python3 -m http.server 8000
-   
+
    # 或使用 Node.js (需要先安装 http-server)
    npx http-server
-   
+
    # 或使用其他任何静态文件服务器
    ```
 
@@ -115,9 +121,15 @@ Rust WASM 实现使用了 WebAssembly SIMD 指令：
 ### 调试
 
 在浏览器开发者工具中可以看到：
+
 - WASM 模块加载状态
 - 各算法的详细性能数据
 - 错误信息（如果有）
+
+### 总结
+
+在当前测试页面，所有测试都换成就地更新。也有 rust 也有不变性的 api，之前也测试了不变性的 api，结果总是 SIMD 最快。先行结果下，js 就地更新逼近了 SIMD 的速度。似乎有冷热启动的关系，以及分支预测的关系。如果 SIMD 算法在双指针循环算法前，第一次会慢于双指针循环。如果你需要不可变的数据，SIMD是最佳选择。其次选用 rust双指针，如果不希望引入复杂度，在js先转换为 uint8Array 在进行循环比直接克隆数组循环快非常多，3840x2160分辨率下大概是
+50-60ms 同级测试rust SIMD快1-3倍左右。
 
 ## 许可证
 
